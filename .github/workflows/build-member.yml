@@ -1,0 +1,49 @@
+
+name: Build WISAM University Member APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'member-app/**'
+      - '.github/workflows/build-member.yml'
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Dependencies
+        working-directory: member-app
+        run: npm install
+
+      - name: Generate Android Project
+        working-directory: member-app
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build APK
+        working-directory: member-app/android
+        run: chmod +x gradlew && ./gradlew assembleRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WISAM-UNIVERSITY-MEMBER
+          path: member-app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

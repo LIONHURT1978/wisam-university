@@ -1,15 +1,49 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  SafeAreaView, StyleSheet
+  SafeAreaView, StyleSheet, ActivityIndicator
 } from 'react-native';
+
+import {
+  initDatabase,
+  getNews,
+  saveNews
+} from './database';
 
 const RED = '#B20F2B';
 
 export default function App() {
   const [page, setPage] = useState('الرئيسية');
   const [menu, setMenu] = useState(false);
+  const [news, setNews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [dbReady, setDbReady] = useState(false);
+
+  useEffect(() => {
+    async function prepareDatabase() {
+      try {
+        await initDatabase();
+
+        const savedNews = await getNews();
+        setNews(savedNews);
+        setDbReady(true);
+      } catch (error) {
+        console.log('Database error:', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    prepareDatabase();
+  }, []);
+
+  const services = [
+    'الملف الشخصي',
+    'الرواتب',
+    'المستمسكات الشخصية',
+    'إدارة العائلة'
+  ];
 
   const tabs = [
     ['تواصل', '☏'],
@@ -19,24 +53,23 @@ export default function App() {
     ['الرئيسية', '⌂']
   ];
 
-  const services = [
-    'الملف الشخصي',
-    'الرواتب',
-    'المستمسكات الشخصية',
-    'إدارة العائلة'
-  ];
-
   return (
     <SafeAreaView style={s.container}>
       <View style={s.header}>
         <TouchableOpacity onPress={() => setMenu(!menu)}>
           <Text style={s.menuIcon}>☷</Text>
         </TouchableOpacity>
+
         <Text style={s.user}>وسام عبد الستار</Text>
         <Text style={s.logo}>W</Text>
       </View>
 
-      {menu ? (
+      {loading ? (
+        <View style={s.center}>
+          <ActivityIndicator size="large" color={RED} />
+          <Text>تهيئة قاعدة البيانات...</Text>
+        </View>
+      ) : menu ? (
         <ScrollView style={s.menu}>
           {services.map(item => (
             <TouchableOpacity
@@ -57,15 +90,26 @@ export default function App() {
           {page === 'الرئيسية' ? (
             <>
               <Text style={s.section}>آخر الأخبار</Text>
-              <View style={s.card}>
-                <View style={s.newsImage}>
-                  <Text style={s.imageText}>WISAM UNIVERSITY</Text>
+
+              {news.length === 0 ? (
+                <View style={s.card}>
+                  <Text style={s.cardTitle}>
+                    أخبار ونشاطات الجامعة
+                  </Text>
+                  <Text style={s.date}>
+                    لا توجد أخبار جديدة حالياً
+                  </Text>
                 </View>
-                <Text style={s.cardTitle}>
-                  أخبار ونشاطات الجامعة
-                </Text>
-                <Text style={s.date}>لا توجد أخبار جديدة حالياً</Text>
-              </View>
+              ) : news.map(item => (
+                <View key={item.id} style={s.card}>
+                  <Text style={s.cardTitle}>
+                    {item.title}
+                  </Text>
+                  <Text style={s.date}>
+                    {item.content}
+                  </Text>
+                </View>
+              ))}
 
               <Text style={s.section}>آخر الفيديوهات</Text>
               <View style={s.card}>
@@ -85,6 +129,12 @@ export default function App() {
               </Text>
             </View>
           )}
+
+          <Text style={s.status}>
+            {dbReady
+              ? 'قاعدة البيانات المحلية جاهزة'
+              : 'تعذر تهيئة قاعدة البيانات'}
+          </Text>
         </ScrollView>
       )}
 
@@ -101,6 +151,7 @@ export default function App() {
               s.tabIcon,
               page === name && s.active
             ]}>{icon}</Text>
+
             <Text style={[
               s.tabText,
               page === name && s.active
@@ -115,55 +166,94 @@ export default function App() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   header: {
-    height: 90, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-around',
-    borderBottomWidth: 1, borderColor: '#eee'
+    height: 90,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    borderBottomWidth: 1,
+    borderColor: '#eee'
   },
   logo: {
-    backgroundColor: RED, color: '#fff',
-    fontSize: 27, fontWeight: '900',
-    borderRadius: 40, padding: 12
+    backgroundColor: RED,
+    color: '#fff',
+    fontSize: 27,
+    fontWeight: '900',
+    borderRadius: 40,
+    padding: 12
   },
   user: { fontSize: 20, fontWeight: '900', color: '#222' },
   menuIcon: { fontSize: 30, color: RED },
   content: { flex: 1, padding: 18 },
   heading: {
-    fontSize: 25, fontWeight: '900',
-    textAlign: 'right', marginVertical: 20
+    fontSize: 25,
+    fontWeight: '900',
+    textAlign: 'right',
+    marginVertical: 20
   },
   section: {
-    fontSize: 20, fontWeight: '900',
-    textAlign: 'right', marginTop: 25, marginBottom: 15
+    fontSize: 20,
+    fontWeight: '900',
+    textAlign: 'right',
+    marginTop: 25,
+    marginBottom: 15
   },
   card: {
-    backgroundColor: '#fff', borderRadius: 22,
-    padding: 17, marginBottom: 18,
-    elevation: 3, borderWidth: 1, borderColor: '#eee'
+    backgroundColor: '#fff',
+    borderRadius: 22,
+    padding: 17,
+    marginBottom: 18,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#eee'
   },
-  newsImage: {
-    height: 170, backgroundColor: '#eee',
-    borderRadius: 18, alignItems: 'center',
-    justifyContent: 'center'
-  },
-  imageText: { color: RED, fontWeight: '900', fontSize: 20 },
   cardTitle: {
-    fontSize: 18, fontWeight: '900',
-    textAlign: 'right', marginTop: 15
+    fontSize: 18,
+    fontWeight: '900',
+    textAlign: 'right',
+    marginTop: 15
   },
-  date: { color: '#888', textAlign: 'right', marginTop: 10 },
-  menu: { flex: 1, padding: 18, backgroundColor: '#faf7fa' },
+  date: {
+    color: '#888',
+    textAlign: 'right',
+    marginTop: 10
+  },
+  menu: {
+    flex: 1,
+    padding: 18,
+    backgroundColor: '#faf7fa'
+  },
   menuItem: {
-    backgroundColor: '#f0eeee', padding: 23,
-    borderRadius: 18, marginVertical: 9
+    backgroundColor: '#f0eeee',
+    padding: 23,
+    borderRadius: 18,
+    marginVertical: 9
   },
-  menuText: { fontSize: 19, fontWeight: '900', textAlign: 'right' },
+  menuText: {
+    fontSize: 19,
+    fontWeight: '900',
+    textAlign: 'right'
+  },
   bottom: {
-    flexDirection: 'row', justifyContent: 'space-around',
-    paddingVertical: 12, borderTopWidth: 1,
-    borderColor: '#eee', backgroundColor: '#fff'
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderColor: '#eee',
+    backgroundColor: '#fff'
   },
   tab: { alignItems: 'center', flex: 1 },
   tabIcon: { fontSize: 25, color: '#999' },
   tabText: { fontSize: 12, color: '#888', marginTop: 4 },
-  active: { color: RED, fontWeight: '900' }
+  active: { color: RED, fontWeight: '900' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12
+  },
+  status: {
+    textAlign: 'center',
+    color: '#18834B',
+    marginVertical: 20
+  }
 });
